@@ -15,6 +15,10 @@ var base: Control
 var knob: ColorRect
 var punch_left := 0.0
 var punch_arm: MeshInstance3D
+var left_arm: MeshInstance3D
+var left_leg: MeshInstance3D
+var right_leg: MeshInstance3D
+var gait_time := 0.0
 var last_mouse := Vector2.ZERO
 var mouse_look := false
 var mouse_joy := false
@@ -160,10 +164,10 @@ func _make_player() -> void:
  player.add_child(avatar)
  block(avatar,Vector3(0,.05,0),Vector3(.55,.75,.3),Color("667c74"))
  block(avatar,Vector3(0,.67,0),Vector3(.34,.4,.34),Color("be9a80"))
- block(avatar,Vector3(-.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
- block(avatar,Vector3(.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
+ left_leg = block(avatar,Vector3(-.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
+ right_leg = block(avatar,Vector3(.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
  punch_arm = block(avatar,Vector3(.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
- block(avatar,Vector3(-.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
+ left_arm = block(avatar,Vector3(-.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
  camera = Camera3D.new()
  add_child(camera)
  camera.current = true
@@ -179,12 +183,28 @@ func _physics_process(delta: float) -> void:
  if not player.is_on_floor(): player.velocity.y -= 18.0*delta
  player.move_and_slide()
  player.position.z = clampf(player.position.z, 0.5, 149.0)
- if dir.length() > .1: avatar.rotation.y = atan2(dir.x,dir.z)
+ var moving := dir.length() > .1
+ if moving:
+  avatar.rotation.y = atan2(dir.x,dir.z)
+  gait_time += delta * (12.0 if speed > 4.0 else 8.0)
+  if look_touch == -1 and not mouse_look:
+   pitch = lerpf(pitch,-.08,1.0-exp(-2.2*delta))
+ var swing := sin(gait_time) * (0.55 if moving and player.is_on_floor() else 0.0)
+ left_leg.rotation.x = swing
+ right_leg.rotation.x = -swing
+ left_arm.rotation.x = -swing*.65
  punch_left = maxf(0.0,punch_left-delta)
- punch_arm.rotation.x = -sin(punch_left/0.4*PI)*1.8 if punch_left>0 else 0.0
+ punch_arm.rotation.x = -sin(punch_left/0.4*PI)*1.6 if punch_left>0 else swing*.65
  var pivot := player.position + Vector3(0,.45,0)
  var back := Vector3(0,0,-1).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
- camera.position = pivot + (back*.05 if fpp else back*4.0)
+ var desired := pivot + (back*.05 if fpp else back*4.0)
+ if not fpp:
+  var query := PhysicsRayQueryParameters3D.create(pivot,desired)
+  query.exclude = [player.get_rid()]
+  var hit := get_world_3d().direct_space_state.intersect_ray(query)
+  if not hit.is_empty():
+   desired = hit.position + hit.normal*.16
+ camera.position = desired
  camera.look_at(pivot-back*2.0,Vector3.UP)
  avatar.visible = not fpp
 
