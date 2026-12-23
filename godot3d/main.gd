@@ -1,0 +1,209 @@
+extends Node3D
+
+# Early 3D blockout. Dimensions and buildings are approximations, not a survey.
+var player: CharacterBody3D
+var camera: Camera3D
+var avatar: Node3D
+var yaw := 0.0
+var pitch := -0.08
+var fpp := false
+var running := false
+var joy := Vector2.ZERO
+var joy_touch := -1
+var look_touch := -1
+var base: Control
+var knob: ColorRect
+var punch_left := 0.0
+var punch_arm: MeshInstance3D
+var last_mouse := Vector2.ZERO
+var mouse_look := false
+
+func center(z: float) -> float:
+ return 1.15 * sin((z - 12.0) / 32.0) + 0.32 * sin(z / 10.0)
+
+func material(color: Color) -> StandardMaterial3D:
+ var m := StandardMaterial3D.new()
+ m.albedo_color = color
+ m.roughness = 1.0
+ return m
+
+func block(parent: Node3D, pos: Vector3, size: Vector3, color: Color, solid := false) -> MeshInstance3D:
+ var body: Node3D = StaticBody3D.new() if solid else Node3D.new()
+ parent.add_child(body)
+ body.position = pos
+ var mesh := MeshInstance3D.new()
+ var shape := BoxMesh.new()
+ shape.size = size
+ mesh.mesh = shape
+ mesh.material_override = material(color)
+ body.add_child(mesh)
+ if solid:
+  var collision := CollisionShape3D.new()
+  var box := BoxShape3D.new()
+  box.size = size
+  collision.shape = box
+  body.add_child(collision)
+ return mesh
+
+func _ready() -> void:
+ var environment := WorldEnvironment.new()
+ var e := Environment.new()
+ e.background_mode = Environment.BG_COLOR
+ e.background_color = Color("a9c7cd")
+ e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+ e.ambient_light_color = Color("e5e4d4")
+ e.ambient_light_energy = 0.8
+ environment.environment = e
+ add_child(environment)
+ var sun := DirectionalLight3D.new()
+ sun.rotation_degrees = Vector3(-48, -32, 0)
+ sun.light_energy = 0.9
+ add_child(sun)
+ block(self, Vector3(0,-0.28,70), Vector3(80,.5,200), Color("989b89"), true)
+ for i in range(50):
+  var z := float(i) * 3.0
+  block(self, Vector3(center(z+1.5),0,z+1.5),Vector3(5.8,.08,3.1), Color("b2b1a7"))
+  for side in [-1,1]:
+   block(self, Vector3(center(z+1.5)+side*3.18,.03,z+1.5),Vector3(.55,.1,3.1),Color("c5beb1"))
+ var left := [[2,5,4.4,3.4],[7.4,4.2,3.8,5.4],[12,5.4,4.4,3.0],[18,4.8,3.6,4.0],[23.3,5.6,4.5,5.6],[29.4,4.2,3.5,3.4],[34,4.4,3.3,3.3],[45,5.4,4,5.0],[51,5,4.6,3.2],[56.5,6,4.5,3.4],[63,4.5,3.6,5.4],[68.2,4.9,4.1,3.3],[74,5.2,3.9,3.8],[80,5.2,4.2,5.3],[86,4.5,3.7,3.1],[97,5,4.2,4.9],[103,5.3,3.9,3.4],[109,4.8,4,3.1],[115,5.5,4.2,5.2],[121,4.6,3.8,3.5],[126,5.2,4.1,3.8],[132,5.3,4.1,5],[138,5.4,3.8,3.2],[144,5,4.2,3.5]]
+ var right := [[1,4.7,3.4,3.4],[6.3,5.4,4.3,3.3],[12.3,5,4.4,5.3],[18,4.6,3.2,3.4],[23.2,5.2,4.2,3.1],[29,5.5,4,4.8],[35,5.6,3.4,3.2],[46,5.1,4,3.5],[52,5.3,4.3,5.2],[58,4.8,3.5,3.4],[63,5.3,4,3.4],[69,4.6,3.5,4.9],[74,5.5,4.4,3.3],[80,5,4,3.0],[86,4.3,3.5,4.4],[97,5.3,4,3.4],[103,5,3.8,3.1],[109,5.4,4.5,5],[115,4.8,4,3.5],[120,5.5,4,3.3],[126,5,4.3,5.2],[132,5.5,4.2,3.3],[138,5.1,4,3.6],[144,5,3.5,4.2]]
+ for side in [-1,1]:
+  var rows: Array = left if side == -1 else right
+  for row in rows:
+   var z: float = row[0] + row[1]*0.5
+   var depth: float = row[1]
+   var width: float = row[2]
+   var height: float = row[3]
+   var x: float = center(z) + side * (3.55+width*.5)
+   block(self,Vector3(x,height*.5,z),Vector3(width,height,depth),Color("c0b7aa"),true)
+   block(self,Vector3(x,height+.08,z),Vector3(width+.1,.16,depth+.1),Color("8f796d"))
+   var fx: float = x-side*(width*.5+.03)
+   block(self,Vector3(fx,1.05,z-depth*.2),Vector3(.08,2.1,.8),Color("70675c"))
+   block(self,Vector3(fx,1.55,z+depth*.22),Vector3(.08,.9,1.1),Color("718787"))
+ _make_player()
+ _make_ui()
+
+func _make_player() -> void:
+ player = CharacterBody3D.new()
+ add_child(player)
+ player.position = Vector3(center(5),1.0,5)
+ var collision := CollisionShape3D.new()
+ var capsule := CapsuleShape3D.new()
+ capsule.radius = .3
+ capsule.height = 1.8
+ collision.shape = capsule
+ player.add_child(collision)
+ avatar = Node3D.new()
+ player.add_child(avatar)
+ block(avatar,Vector3(0,.05,0),Vector3(.55,.75,.3),Color("667c74"))
+ block(avatar,Vector3(0,.67,0),Vector3(.34,.4,.34),Color("be9a80"))
+ block(avatar,Vector3(-.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
+ block(avatar,Vector3(.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
+ punch_arm = block(avatar,Vector3(.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
+ block(avatar,Vector3(-.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
+ camera = Camera3D.new()
+ add_child(camera)
+ camera.current = true
+ camera.fov = 70
+
+func _physics_process(delta: float) -> void:
+ var keyboard := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
+ var input := (joy + keyboard).limit_length(1.0)
+ var dir := Vector3(input.x,0,input.y).rotated(Vector3.UP,yaw)
+ var speed := 6.5 if running or Input.is_key_pressed(KEY_SHIFT) else 3.5
+ player.velocity.x = dir.x*speed
+ player.velocity.z = dir.z*speed
+ if not player.is_on_floor(): player.velocity.y -= 18.0*delta
+ player.move_and_slide()
+ player.position.z = clampf(player.position.z, 0.5, 149.0)
+ if dir.length() > .1: avatar.rotation.y = atan2(dir.x,dir.z)
+ punch_left = maxf(0.0,punch_left-delta)
+ punch_arm.rotation.x = -sin(punch_left/0.4*PI)*1.8 if punch_left>0 else 0.0
+ var pivot := player.position + Vector3(0,.45,0)
+ var back := Vector3(0,0,1).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+ camera.position = pivot + (back*.05 if fpp else back*4.0)
+ camera.look_at(pivot-back*2.0,Vector3.UP)
+ avatar.visible = not fpp
+
+func _input(event: InputEvent) -> void:
+ if event is InputEventScreenTouch:
+  if event.pressed:
+   if event.position.x < get_viewport().get_visible_rect().size.x*.4:
+    joy_touch = event.index
+    _update_joy(event.position)
+   elif event.position.y < get_viewport().get_visible_rect().size.y*.72:
+    look_touch = event.index
+  else:
+   if event.index == joy_touch:
+    joy_touch = -1
+    joy = Vector2.ZERO
+    if knob: knob.position = Vector2(35,35)
+   if event.index == look_touch: look_touch = -1
+ elif event is InputEventScreenDrag:
+  if event.index == joy_touch: _update_joy(event.position)
+  if event.index == look_touch: _look(event.relative)
+ elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+  mouse_look = event.pressed
+ elif event is InputEventMouseMotion and mouse_look:
+  _look(event.relative)
+ elif event is InputEventKey and event.pressed and not event.echo:
+  if event.keycode == KEY_SPACE: _jump()
+  if event.keycode == KEY_F: _punch()
+  if event.keycode == KEY_V: _toggle_camera()
+
+func _look(rel: Vector2) -> void:
+ yaw -= rel.x*.005
+ pitch = clampf(pitch-rel.y*.004,-.85,.75)
+
+func _update_joy(pos: Vector2) -> void:
+ var center_point := base.global_position + base.size*.5
+ var displacement := (pos-center_point).limit_length(42.0)
+ joy = displacement/42.0
+ knob.position = Vector2(35,35)+displacement
+
+func _jump() -> void:
+ if player.is_on_floor(): player.velocity.y = 6.0
+
+func _punch() -> void:
+ punch_left = .4
+
+func _toggle_camera() -> void:
+ fpp = not fpp
+
+func _make_ui() -> void:
+ var layer := CanvasLayer.new()
+ add_child(layer)
+ var label := Label.new()
+ label.text = "BRANDAL CERIA  •  GODOT 3D BLOCKOUT\nPosisi dan bangunan masih perkiraan"
+ label.position = Vector2(20,18)
+ layer.add_child(label)
+ base = ColorRect.new()
+ base.color = Color(0.15,0.2,0.22,0.5)
+ base.position = Vector2(32,570)
+ base.size = Vector2(110,110)
+ base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ layer.add_child(base)
+ knob = ColorRect.new()
+ knob.color = Color(0.9,1.0,0.85,0.65)
+ knob.size = Vector2(40,40)
+ knob.position = Vector2(35,35)
+ knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ base.add_child(knob)
+ var panel := HBoxContainer.new()
+ panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+ panel.offset_left = -390
+ panel.offset_top = -90
+ panel.offset_right = -15
+ panel.offset_bottom = -20
+ layer.add_child(panel)
+ for name in ["TPP / FPP", "LARI", "LOMPAT", "PUKUL"]:
+  var button := Button.new()
+  button.text = name
+  button.custom_minimum_size = Vector2(86,60)
+  panel.add_child(button)
+  if name == "TPP / FPP": button.pressed.connect(_toggle_camera)
+  if name == "LARI":
+   button.button_down.connect(func(): running = true)
+   button.button_up.connect(func(): running = false)
+  if name == "LOMPAT": button.pressed.connect(_jump)
+  if name == "PUKUL": button.pressed.connect(_punch)
