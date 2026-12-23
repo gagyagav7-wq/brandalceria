@@ -17,6 +17,7 @@ var punch_left := 0.0
 var punch_arm: MeshInstance3D
 var last_mouse := Vector2.ZERO
 var mouse_look := false
+var mouse_joy := false
 
 func center(z: float) -> float:
  return 1.15 * sin((z - 12.0) / 32.0) + 0.32 * sin(z / 10.0)
@@ -109,7 +110,7 @@ func _make_player() -> void:
 func _physics_process(delta: float) -> void:
  var keyboard := Vector2(float(Input.is_key_pressed(KEY_D))-float(Input.is_key_pressed(KEY_A)),float(Input.is_key_pressed(KEY_S))-float(Input.is_key_pressed(KEY_W)))
  var input := (joy + keyboard).limit_length(1.0)
- var dir := Vector3(input.x,0,input.y).rotated(Vector3.UP,yaw)
+ var dir := Vector3(input.x,0,-input.y).rotated(Vector3.UP,yaw)
  var speed := 6.5 if running or Input.is_key_pressed(KEY_SHIFT) else 3.5
  player.velocity.x = dir.x*speed
  player.velocity.z = dir.z*speed
@@ -120,7 +121,7 @@ func _physics_process(delta: float) -> void:
  punch_left = maxf(0.0,punch_left-delta)
  punch_arm.rotation.x = -sin(punch_left/0.4*PI)*1.8 if punch_left>0 else 0.0
  var pivot := player.position + Vector3(0,.45,0)
- var back := Vector3(0,0,1).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
+ var back := Vector3(0,0,-1).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
  camera.position = pivot + (back*.05 if fpp else back*4.0)
  camera.look_at(pivot-back*2.0,Vector3.UP)
  avatar.visible = not fpp
@@ -143,9 +144,20 @@ func _input(event: InputEvent) -> void:
   if event.index == joy_touch: _update_joy(event.position)
   if event.index == look_touch: _look(event.relative)
  elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-  mouse_look = event.pressed
- elif event is InputEventMouseMotion and mouse_look:
-  _look(event.relative)
+  if event.pressed:
+   if base.get_global_rect().grow(35).has_point(event.position):
+    mouse_joy = true
+    _update_joy(event.position)
+   elif event.position.y < get_viewport().get_visible_rect().size.y*.72:
+    mouse_look = true
+  else:
+   mouse_look = false
+   mouse_joy = false
+   joy = Vector2.ZERO
+   if knob: knob.position = Vector2(35,35)
+ elif event is InputEventMouseMotion:
+  if mouse_joy: _update_joy(event.position)
+  elif mouse_look: _look(event.relative)
  elif event is InputEventKey and event.pressed and not event.echo:
   if event.keycode == KEY_SPACE: _jump()
   if event.keycode == KEY_F: _punch()
