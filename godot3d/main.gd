@@ -59,6 +59,7 @@ func _ready() -> void:
  var sun := DirectionalLight3D.new()
  sun.rotation_degrees = Vector3(-48, -32, 0)
  sun.light_energy = 0.9
+ sun.shadow_enabled = true
  add_child(sun)
  block(self, Vector3(0,-0.28,70), Vector3(80,.5,200), Color("989b89"), true)
  for i in range(50):
@@ -76,11 +77,33 @@ func _ready() -> void:
    var width: float = row[2]
    var height: float = row[3]
    var x: float = center(z) + side * (3.55+width*.5)
-   block(self,Vector3(x,height*.5,z),Vector3(width,height,depth),Color("c0b7aa"),true)
-   block(self,Vector3(x,height+.08,z),Vector3(width+.1,.16,depth+.1),Color("8f796d"))
+   var wall_colors := [Color("c0b7aa"),Color("d1c4ad"),Color("aaa79d"),Color("c4b6a4"),Color("afa99b")]
+   var index: int = int(z * 1.7 + side * 17) % wall_colors.size()
+   block(self,Vector3(x,height*.5,z),Vector3(width,height,depth),wall_colors[absi(index)],true)
+   # Low-cost pitched roof halves instead of a flat placeholder slab.
+   var slope := .28
+   var roof_width: float = width * .54
+   var roof_a := block(self,Vector3(x-width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),Color("8d675a"))
+   roof_a.get_parent_node_3d().rotation.z = slope
+   var roof_b := block(self,Vector3(x+width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),Color("8d675a"))
+   roof_b.get_parent_node_3d().rotation.z = -slope
    var fx: float = x-side*(width*.5+.03)
    block(self,Vector3(fx,1.05,z-depth*.2),Vector3(.08,2.1,.8),Color("70675c"))
    block(self,Vector3(fx,1.55,z+depth*.22),Vector3(.08,.9,1.1),Color("718787"))
+   if int(z) % 3 == 0:
+    block(self,Vector3(fx-side*.38,2.32,z),Vector3(.8,.09,depth*.72),Color("999b91"))
+   if height > 4.5:
+    block(self,Vector3(fx,3.5,z),Vector3(.08,.8,1.1),Color("718787"))
+ # Utility poles and simplified overhead cable segments.
+ for z in range(12,150,20):
+  var x := center(float(z))-3.65
+  block(self,Vector3(x,3.2,float(z)),Vector3(.16,6.4,.16),Color("5d625f"))
+  if z < 132:
+   var next_z := float(z+20)
+   var next_x := center(next_z)-3.65
+   var dx := next_x-x
+   var cable := block(self,Vector3((x+next_x)*.5,6.15,float(z)+10),Vector3(.035,.035,sqrt(dx*dx+400)),Color("363b39"))
+   cable.get_parent_node_3d().rotation.y = atan2(dx,20.0)
  _make_player()
  _make_ui()
 
