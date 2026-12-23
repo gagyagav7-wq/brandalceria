@@ -14,11 +14,12 @@ var look_touch := -1
 var base: Control
 var knob: ColorRect
 var punch_left := 0.0
-var punch_arm: MeshInstance3D
-var left_arm: MeshInstance3D
-var left_leg: MeshInstance3D
-var right_leg: MeshInstance3D
 var gait_time := 0.0
+var anim: AnimationPlayer
+var airborne_before := false
+var land_left := 0.0
+var jump_start_left := 0.0
+var punch_clip := "Punch_Jab"
 var last_mouse := Vector2.ZERO
 var mouse_look := false
 var mouse_joy := false
@@ -160,14 +161,13 @@ func _make_player() -> void:
  capsule.height = 1.8
  collision.shape = capsule
  player.add_child(collision)
- avatar = Node3D.new()
+ avatar = load("res://assets/character/UAL1_Standard.glb").instantiate()
  player.add_child(avatar)
- block(avatar,Vector3(0,.05,0),Vector3(.55,.75,.3),Color("667c74"))
- block(avatar,Vector3(0,.67,0),Vector3(.34,.4,.34),Color("be9a80"))
- left_leg = block(avatar,Vector3(-.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
- right_leg = block(avatar,Vector3(.17,-.57,0),Vector3(.19,.7,.22),Color("333a3d"))
- punch_arm = block(avatar,Vector3(.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
- left_arm = block(avatar,Vector3(-.38,.08,0),Vector3(.17,.65,.18),Color("bd967a"))
+ avatar.position.y = -.90
+ anim = avatar.find_child("AnimationPlayer",true,false)
+ for clip in ["Idle","Walk","Jog_Fwd","Sprint","Jump"]:
+  if anim.has_animation(clip): anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+ anim.play("Idle")
  camera = Camera3D.new()
  add_child(camera)
  camera.current = true
@@ -178,8 +178,9 @@ func _physics_process(delta: float) -> void:
  var input := (joy + keyboard).limit_length(1.0)
  var dir := Vector3(input.x,0,-input.y).rotated(Vector3.UP,yaw)
  var speed := 6.5 if running or Input.is_key_pressed(KEY_SHIFT) else 3.5
- player.velocity.x = dir.x*speed
- player.velocity.z = dir.z*speed
+ var accel := 12.0 if dir.length() > 0.1 else 16.0
+ player.velocity.x = move_toward(player.velocity.x,dir.x*speed,accel*delta)
+ player.velocity.z = move_toward(player.velocity.z,dir.z*speed,accel*delta)
  if not player.is_on_floor(): player.velocity.y -= 18.0*delta
  player.move_and_slide()
  player.position.z = clampf(player.position.z, 0.5, 149.0)
@@ -189,12 +190,23 @@ func _physics_process(delta: float) -> void:
   gait_time += delta * (12.0 if speed > 4.0 else 8.0)
   if look_touch == -1 and not mouse_look:
    pitch = lerpf(pitch,-.08,1.0-exp(-2.2*delta))
- var swing := sin(gait_time) * (0.55 if moving and player.is_on_floor() else 0.0)
- left_leg.rotation.x = swing
- right_leg.rotation.x = -swing
- left_arm.rotation.x = -swing*.65
+ var in_air := not player.is_on_floor()
+ if airborne_before and not in_air: land_left = 0.24
+ airborne_before = in_air
+ land_left = maxf(0.0,land_left-delta)
+ jump_start_left = maxf(0.0,jump_start_left-delta)
  punch_left = maxf(0.0,punch_left-delta)
- punch_arm.rotation.x = -sin(punch_left/0.4*PI)*1.6 if punch_left>0 else swing*.65
+ var selected := "Idle"
+ if punch_left > 0.0:
+  selected = punch_clip
+ elif in_air:
+  selected = "Jump_Start" if jump_start_left > 0.0 else "Jump"
+ elif land_left > 0.0:
+  selected = "Jump_Land"
+ elif moving:
+  selected = "Sprint" if speed > 4.0 else "Walk"
+ if anim and anim.current_animation != selected:
+  anim.play(selected,.18)
  var pivot := player.position + Vector3(0,.45,0)
  var back := Vector3(0,0,-1).rotated(Vector3.RIGHT,pitch).rotated(Vector3.UP,yaw)
  var desired := pivot + (back*.05 if fpp else back*4.0)
@@ -256,10 +268,14 @@ func _update_joy(pos: Vector2) -> void:
  knob.position = Vector2(35,35)+displacement
 
 func _jump() -> void:
- if player.is_on_floor(): player.velocity.y = 6.0
+ if player.is_on_floor():
+  player.velocity.y = 6.0
+  jump_start_left = .22
 
 func _punch() -> void:
- punch_left = .4
+ if punch_left <= 0.0:
+  punch_clip = "Punch_Cross" if punch_clip == "Punch_Jab" else "Punch_Jab"
+  punch_left = .55
 
 func _toggle_camera() -> void:
  fpp = not fpp
