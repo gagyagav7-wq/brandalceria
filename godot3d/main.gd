@@ -53,12 +53,12 @@ func _ready() -> void:
  e.background_color = Color("a9c7cd")
  e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
  e.ambient_light_color = Color("e5e4d4")
- e.ambient_light_energy = 0.8
+ e.ambient_light_energy = 0.5
  environment.environment = e
  add_child(environment)
  var sun := DirectionalLight3D.new()
  sun.rotation_degrees = Vector3(-48, -32, 0)
- sun.light_energy = 0.9
+ sun.light_energy = 0.65
  sun.shadow_enabled = true
  add_child(sun)
  block(self, Vector3(0,-0.28,70), Vector3(80,.5,200), Color("989b89"), true)
@@ -94,6 +94,28 @@ func _ready() -> void:
     block(self,Vector3(fx-side*.38,2.32,z),Vector3(.8,.09,depth*.72),Color("999b91"))
    if height > 4.5:
     block(self,Vector3(fx,3.5,z),Vector3(.08,.8,1.1),Color("718787"))
+   # Different frontage styles: shutters, colored lower walls, and simple gates.
+   if int(z) % 4 == 0:
+    block(self,Vector3(fx-side*.04,.75,z+depth*.20),Vector3(.09,1.5,1.45),Color("9b8873"))
+    for slat in range(5):
+     block(self,Vector3(fx-side*.10,.20+slat*.28,z+depth*.20),Vector3(.03,.025,1.43),Color("746b62"))
+   if int(z) % 7 == 0:
+    block(self,Vector3(fx-side*.04,.4,z),Vector3(.10,.8,depth*.85),Color("8d9180"))
+ # Side lanes visible at gaps, not traversable beyond the immediate street.
+ for crossing in [40.0,93.0]:
+  var cx := center(crossing)
+  block(self,Vector3(cx,.015,crossing),Vector3(16,.08,3.6),Color("aaa99d"))
+ # Simple roadside carts, inspired by neighborhood food stalls; no real logos.
+ for item in [[-1,17.5],[1,61.0],[-1,111.0]]:
+  var side: int = item[0]
+  var z: float = item[1]
+  var x: float = center(z)+side*3.05
+  block(self,Vector3(x,.55,z),Vector3(.8,.9,1.25),Color("66877a"),true)
+  block(self,Vector3(x,1.65,z),Vector3(.9,.1,1.35),Color("b6b8a8"))
+  block(self,Vector3(x,1.22,z-.55),Vector3(.08,.75,.08),Color("676d68"))
+  block(self,Vector3(x,1.22,z+.55),Vector3(.08,.75,.08),Color("676d68"))
+  block(self,Vector3(x,.14,z-.42),Vector3(.95,.25,.22),Color("373d3b"))
+  block(self,Vector3(x,.14,z+.42),Vector3(.95,.25,.22),Color("373d3b"))
  # Utility poles and simplified overhead cable segments.
  for z in range(12,150,20):
   var x := center(float(z))-3.65
