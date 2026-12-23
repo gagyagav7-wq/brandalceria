@@ -77,15 +77,16 @@ func _ready() -> void:
    var width: float = row[2]
    var height: float = row[3]
    var x: float = center(z) + side * (3.55+width*.5)
-   var wall_colors := [Color("c0b7aa"),Color("d1c4ad"),Color("aaa79d"),Color("c4b6a4"),Color("afa99b")]
+   var wall_colors := [Color("c0b7aa"),Color("d1c4ad"),Color("aaa79d"),Color("c4b6a4"),Color("afa99b"),Color("a6b39b"),Color("c0a49b"),Color("c5bd97")]
    var index: int = int(z * 1.7 + side * 17) % wall_colors.size()
    block(self,Vector3(x,height*.5,z),Vector3(width,height,depth),wall_colors[absi(index)],true)
    # Low-cost pitched roof halves instead of a flat placeholder slab.
    var slope := .28
    var roof_width: float = width * .54
-   var roof_a := block(self,Vector3(x-width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),Color("8d675a"))
+   var roof_color := Color("8d675a") if int(z) % 4 != 0 else Color("868a83")
+   var roof_a := block(self,Vector3(x-width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),roof_color)
    roof_a.get_parent_node_3d().rotation.z = slope
-   var roof_b := block(self,Vector3(x+width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),Color("8d675a"))
+   var roof_b := block(self,Vector3(x+width*.25,height+.28,z),Vector3(roof_width,.13,depth+.3),roof_color)
    roof_b.get_parent_node_3d().rotation.z = -slope
    var fx: float = x-side*(width*.5+.03)
    block(self,Vector3(fx,1.05,z-depth*.2),Vector3(.08,2.1,.8),Color("70675c"))
@@ -101,6 +102,22 @@ func _ready() -> void:
      block(self,Vector3(fx-side*.10,.20+slat*.28,z+depth*.20),Vector3(.03,.025,1.43),Color("746b62"))
    if int(z) % 7 == 0:
     block(self,Vector3(fx-side*.04,.4,z),Vector3(.10,.8,depth*.85),Color("8d9180"))
+   if int(z) % 5 == 0:
+    # Simple overhanging shopfront and a neutral colored sign: no real logos.
+    block(self,Vector3(fx-side*.5,2.18,z),Vector3(1.05,.08,depth*.72),Color("858f8a"))
+    block(self,Vector3(fx-side*.98,1.96,z),Vector3(.04,.25,depth*.62),Color("a57755"))
+   if int(z) % 6 == 0:
+    # Waist-height boundary wall and evenly spaced fence uprights.
+    var fence_x: float = fx-side*.46
+    block(self,Vector3(fence_x,.28,z),Vector3(.13,.55,depth*.9),Color("a7a396"))
+    for n in range(4):
+     var fence_z: float = z-depth*.37+n*depth*.24
+     block(self,Vector3(fence_x,.74,fence_z),Vector3(.055,.75,.055),Color("617871"))
+ # Concrete drainage strips, deliberately simplified rather than survey data.
+ for i in range(30):
+  var dz := float(i)*5.0
+  for side in [-1,1]:
+   block(self,Vector3(center(dz+2.5)+side*3.36,.045,dz+2.5),Vector3(.12,.035,4.9),Color("7e7d73"))
  # Side lanes visible at gaps, not traversable beyond the immediate street.
  for crossing in [40.0,93.0]:
   var cx := center(crossing)
